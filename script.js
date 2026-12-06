@@ -101,11 +101,26 @@
   revealItems.forEach(item => revealObserver.observe(item));
 
   function revealChart() {
-    if (chart.classList.contains("is-revealed")) return;
+    if (!chart) return;
+    if (reducedMotion.matches) {
+      chart.classList.add("is-revealed");
+      return;
+    }
+
     const { top, bottom, height } = chart.getBoundingClientRect();
-    const visibleHeight = Math.min(bottom, window.innerHeight) - Math.max(top, navHeight);
-    const availableHeight = Math.min(height, window.innerHeight - navHeight);
-    if (visibleHeight >= availableHeight - 1 || (top < navHeight && visibleHeight >= availableHeight * .8)) {
+    const viewportHeight = window.innerHeight;
+    const visibleHeight = Math.max(0, Math.min(bottom, viewportHeight) - Math.max(top, navHeight));
+    const availableHeight = Math.min(height, Math.max(0, viewportHeight - navHeight));
+
+    // Reset only after the chart has left the visible area completely.
+    if (visibleHeight <= 0) {
+      chart.classList.remove("is-revealed");
+      return;
+    }
+
+    // Play when the full chart fits on screen (or when the largest possible
+    // portion is visible on a short display). Keep the result until it exits.
+    if (availableHeight > 0 && visibleHeight >= availableHeight - 2) {
       chart.classList.add("is-revealed");
     }
   }
@@ -448,7 +463,10 @@
   window.addEventListener("pageshow", refreshLayout);
   document.addEventListener("visibilitychange", requestRender);
   tallGallery.addEventListener("change", refreshLayout);
-  reducedMotion.addEventListener("change", refreshLayout);
+  reducedMotion.addEventListener("change", () => {
+    if (!reducedMotion.matches) chart?.classList.remove("is-revealed");
+    refreshLayout();
+  });
   document.fonts.ready.then(refreshLayout);
 
   const imageViewer = document.querySelector("#image-viewer");
